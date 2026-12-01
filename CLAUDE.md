@@ -39,6 +39,7 @@
 - v0.7 디자인: 연한 파랑(시안 C). 화면 점수판은 `gridHTML`(5프레임×2줄, 누적 점수는 약하게), A4 인쇄 기록지는 예전 `boardHTML`(한 줄 10칸).
 - 볼링 그림(핀·공)은 index.html 맨 위 `<symbol>` + `PINS_SVG`·`ballSVG`.
 - 일지 `kind`(대회/개인연습/단체연습/기타)·`match`(대회 이름), 사람 `places`([{name, memo}]), 메인 점수판 선택은 meta `homeBoards`(이 기기만).
+- 사진 저장: IndexedDB 'photos' 에는 Blob 이 아니라 `{id, buf(ArrayBuffer), type}` (아이폰 사파리 Blob 문제). `DB.get/all/put` 이 `photoPack`/`photoUnpack` 으로 바꿔 주니 코드에서는 `p.blob` 을 쓴다.
 - 중간 점수 고치기: 게임에 `cumFix: {프레임번호(0~9): 누적점수}`. 계산은 `BW.cumFixed`·`BW.scoreOf`.
 
 ## 시험

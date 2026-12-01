@@ -418,7 +418,7 @@ table.st th{color:var(--muted);font-weight:700;font-size:12px}
 <div id="toast" role="status"></div>
 <script>
 'use strict';
-const APP_VER = '0.8';
+const APP_VER = '0.8.1';
 const MAXG = 10;
 const DEMO = new URLSearchParams(location.search).has('demo'); // 체험 모드: 따로 저장 공간, 서버 안 씀
 const app = document.getElementById('app');
@@ -557,12 +557,22 @@ const DB = {
       t.onabort = () => rej(t.error);
     });
   },
-  get(s, k) { return this.req(s, 'readonly', o => o.get(k)); },
-  all(s) { return this.req(s, 'readonly', o => o.getAll()); },
-  put(s, v) { return this.req(s, 'readwrite', o => o.put(v)); },
+  async get(s, k) { const r = await this.req(s, 'readonly', o => o.get(k)); return s === 'photos' ? photoUnpack(r) : r; },
+  async all(s) { const r = await this.req(s, 'readonly', o => o.getAll()); return s === 'photos' ? r.map(photoUnpack) : r; },
+  async put(s, v) { if (s === 'photos') v = await photoPack(v); return this.req(s, 'readwrite', o => o.put(v)); },
   del(s, k) { return this.req(s, 'readwrite', o => o.delete(k)); },
   clear(s) { return this.req(s, 'readwrite', o => o.clear()); }
 };
+// 사진은 Blob 대신 바이트(ArrayBuffer)로 저장한다: 아이폰 사파리는 IndexedDB 에 Blob 을 넣거나 다시 읽을 때 자주 실패한다
+async function photoPack(v) {
+  if (!v || !(v.blob instanceof Blob)) return v;
+  const { blob, ...rest } = v;
+  return { ...rest, buf: await blob.arrayBuffer(), type: blob.type || 'image/jpeg' };
+}
+function photoUnpack(p) {
+  if (p && !p.blob && p.buf) p.blob = new Blob([p.buf], { type: p.type || 'image/jpeg' });
+  return p;
+}
 async function getMeta(k) { const r = await DB.get('meta', k); return r ? r.value : undefined; }
 function setMeta(k, v) { return DB.put('meta', { key: k, value: v }); }
 
@@ -582,7 +592,19 @@ async function cleanupPhotos() {
     for (const p of await DB.all('photos')) if (!used.has(p.id)) await DB.del('photos', p.id);
   } catch (e) { /* ignore */ }
 }
-function shrinkPhoto(file, max = 1200) {
+async function shrinkPhoto(file, max = 1200) {
+  try { return await shrinkWithImg(file, max); }
+  catch (err) {
+    // 일부 휴대폰(아이폰 HEIC 등)은 <img> 로 못 여는 사진도 createImageBitmap 으로는 열린다
+    if (!window.createImageBitmap) throw err;
+    let bm; try { bm = await createImageBitmap(file); } catch (e) { throw new Error(`이 사진을 열 수 없어요 (${file.type || '형식 모름'})`); }
+    const k = Math.min(1, max / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+    c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); bm.close && bm.close();
+    return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('사진 변환 실패')), 'image/jpeg', 0.75));
+  }
+}
+function shrinkWithImg(file, max) {
   return new Promise((res, rej) => {
     const u = URL.createObjectURL(file), img = new Image();
     img.onload = () => {
@@ -1153,7 +1175,7 @@ $('#filePick').addEventListener('change', async e => {
   if (f && photoStart) {
     photoStart = false; toast('사진 넣는 중…');
     try { const blob = await shrinkPhoto(f), id = newId(); await DB.put('photos', { id, blob }); startPhoto = id; go('#edit/new'); }
-    catch (err) { alert('사진을 넣지 못했어요: ' + err.message); }
+    catch (err) { alert('사진을 넣지 못했어요: ' + err.message + (err.name && err.name !== 'Error' ? ` [${err.name}]` : '')); }
     return;
   }
   if (!f || pickTarget == null || !ED) return;
@@ -1162,7 +1184,7 @@ $('#filePick').addEventListener('change', async e => {
     const blob = await shrinkPhoto(f), id = newId();
     await DB.put('photos', { id, blob });
     ED.games[pickTarget].photoId = id; dirty = true; updateCard(pickTarget);
-  } catch (err) { alert('사진을 넣지 못했어요: ' + err.message); }
+  } catch (err) { alert('사진을 넣지 못했어요: ' + err.message + (err.name && err.name !== 'Error' ? ` [${err.name}]` : '')); }
 });
 
 /* ---------- AI reading of a scoreboard photo (Claude API, called from this phone) ---------- */
@@ -2030,6 +2052,7 @@ $('#backupPick').addEventListener('change', async e => {
   catch (err) { return alert('백업 파일 내용이 이상해서 불러오지 않았어요. 지금 기록은 그대로예요.\n(' + err.message + ')'); }
   if (!confirm(`백업 파일(${String(data.exportedAt || '').slice(0, 10)})로 바꿀까요?\n지금 이 휴대폰에 있는 기록은 모두 지워지고 백업 내용으로 바뀌어요.`)) return;
   const STORES = ['profiles', 'balls', 'days', 'photos'], old = {};
+  rec.photos = await Promise.all(rec.photos.map(photoPack));
   for (const s of STORES) old[s] = (await DB.all(s)).map(r => r.id);
   // one transaction: either the whole backup goes in, or nothing changes
   try {
