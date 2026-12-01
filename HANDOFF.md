@@ -1,5 +1,12 @@
 # 인수인계 노트 (볼링 연습일지)
 
+## 2026-12-01  (참고) 볼링 라인 연습 — 다른 보관함으로 따로 만듦
+- 상태: 완료 (이 보관함은 바뀐 것 없음. 할 일은 그쪽 인수인계에)
+- 레인 시뮬레이터(어디 서서 어느 스팟을 보면 어디로 가는지)를 볼링 일지와 **따로** 둠
+  - 폴더 `C:\workspace\bowling-line` · 보관함 `github.com/sunboys20/bowling-line`(공개) · 주소 https://sunboys20.github.io/bowling-line/
+  - 그쪽 할 일·내용은 `C:\workspace\bowling-line\HANDOFF.md` (진행중: 휴대폰 설치·오프라인 확인)
+  - 다른 컴퓨터에서는 `git clone https://github.com/sunboys20/bowling-line C:\workspace\bowling-line` 후 저장 기록 이메일을 GitHub 대체 주소로 맞추기
+
 ## 2026-12-01  v0.8.1 아이폰 사진 넣기 고침
 - 상태: 진행중 (보관함에 올림 — 아이폰에서 사용자 확인 남음)
 - 작업 기기: 회사 컴
